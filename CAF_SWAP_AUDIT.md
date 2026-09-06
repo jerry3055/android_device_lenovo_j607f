@@ -13,7 +13,7 @@ Legend for 决策: **开源替换(OK)** = in LOS23.2 workspace 有对等 CAF/LOS
 | # | 类别 | proprietary-files.txt 范围 | 决策 | 理由/替换来源 |
 |---|------|---------------------------|------|---------------|
 | 1 | **Display / 图形 HAL** | Display(687), Display-calibration, Display Postprocessing, Graphics/SDM/Vulkan(896–960) | 开源替换(OK) | LOS23 已用源码 HAL。device.mk `BOARD_DISPLAY_HAL=hardware/qcom-caf/sm8250/display`(manifest 内, lineage-23.2-caf-sm8250) 编译 composer/gralloc/allocator; 其余专有项多为 runtime 附加库, 保留或按构建冲突裁剪 |
-| 2 | **Audio HAL/effects** | Audio(112–153), Audio-Hardware(154), ACDB(3–96), soundfx | 保留blob→待构建验证 | LOS23 无 lito 专用 caf audio 挂载; caf-sm8250/audio 虽含 `configs/lito/lito.mk` 但要求 kernel 音频 **DLKM** 化(audio_q6.ko/audio_machine_lito.ko 等 ~30 模块), 与本内核(A13 时代整编/旧布局)不符, 属独立子项目(内核 techpack 音频改造)。本期保留 A13 时代 blob 并在构建期验证 A16 音频栈兼容性 |
+| 2 | **Audio HAL/effects** | Audio(112–153), Audio-Hardware(154), ACDB(3–96), soundfx | 保留blob | LOS23 无 lito 专用 caf audio; caf-sm8250/audio 的 `configs/lito/lito.mk` 要求内核音频 DLKM(techpack asoc 机器/编码器模块 ~30 个), 而本内核 defconfig(vendor/arnoz) 未启用任何 QDSP6/Q6/APR/机器驱动(`CONFIG_SND_SOC_QCOM` 关闭) → 开源替换=内核音频子系统整体 DLKM 化, 独立子项目。本期维持与 A13 完全一致的内核音频配置+blob, 不引入功能回退 |
 | 3 | **Camera (CAMX/CHI)** | Camera(248–519), Camera Firmware | 保留blob | CAMX/chi-cdk 无完整开源替代; vendor.qti.hardware.camera…provider 由 blob+CAF 骨架组成 |
 | 4 | **GNSS / GPS** | GNSS(826), GPS(847) | 保留blob | vendor.qti.gnss@4.0 / loc_hal 闭源; 树内 hardware/qcom/sm7250/gps 仅 libgps.utils 等辅助, 不足以对等 |
 | 5 | **Bluetooth** | Bluetooth(211) | 保留blob | bt_host/controller 栈由高通闭源(QCA6390/cherokee 相关); android.hardware.bluetooth@1.0-impl-qti 等无对等源码 |
