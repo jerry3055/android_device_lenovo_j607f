@@ -19,10 +19,11 @@ package org.pixelexperience.settings.doze;
 
 import android.os.Bundle;
 
-import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
-import com.android.settingslib.widget.R;
+import androidx.fragment.app.FragmentActivity;
 
-public class DozeSettingsActivity extends CollapsingToolbarBaseActivity {
+import org.pixelexperience.settings.R;
+
+public class DozeSettingsActivity extends FragmentActivity {
 
     private static final String TAG_DOZE = "doze";
 
@@ -30,7 +31,9 @@ public class DozeSettingsActivity extends CollapsingToolbarBaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getFragmentManager().beginTransaction().replace(R.id.content_frame,
+        setContentView(R.layout.settings_activity);
+
+        getSupportFragmentManager().beginTransaction().replace(R.id.content_frame,
                 new DozeSettingsFragment(), TAG_DOZE).commit();
     }
 }

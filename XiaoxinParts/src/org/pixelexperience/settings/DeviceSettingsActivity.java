@@ -19,16 +19,17 @@ package org.pixelexperience.settings;
 
 import android.os.Bundle;
 
-import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
-import com.android.settingslib.widget.R;
+import androidx.fragment.app.FragmentActivity;
 
-public class DeviceSettingsActivity extends CollapsingToolbarBaseActivity {
+public class DeviceSettingsActivity extends FragmentActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getFragmentManager().beginTransaction().replace(R.id.content_frame,
+        setContentView(R.layout.settings_activity);
+
+        getSupportFragmentManager().beginTransaction().replace(R.id.content_frame,
                 new DeviceSettingsFragment()).commit();
     }
     

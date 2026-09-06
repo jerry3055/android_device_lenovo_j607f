@@ -38,8 +38,6 @@ import org.pixelexperience.settings.R;
 
 import org.pixelexperience.settings.doze.DozeSettingsActivity;
 
-import com.android.settingslib.widget.MainSwitchPreference;
-import com.android.settingslib.widget.OnMainSwitchChangeListener;
 
 public class DeviceSettingsFragment extends PreferenceFragment implements Preference.OnPreferenceChangeListener{
     private Preference mDozePreference;
