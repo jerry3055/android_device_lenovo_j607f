@@ -30,6 +30,17 @@ Legend for 决策: **开源替换(OK)** = in LOS23.2 workspace 有对等 CAF/LOS
 | 16 | **充电/外设小项** | Charger(535), Factory(794), Time(1713) | 保留blob | 依赖 vendor 闭源或无关紧要 |
 | 17 | **其他库级专有** (libdiag, libqmi…) | 各处 | 保留blob | 无对等开源 |
 
+## A16 迁移中的 HIDL→AIDL/模块代际调整(编译驱动, 已实施)
+| 项 | A13 | A16(LOS23) |
+|----|-----|-----------|
+| boot control | HIDL android.hardware.boot@1.1-impl-qti + bootctrl.lito | caf AIDL android.hardware.boot-service.qti(.recovery) |
+| DRM clearkey | android.hardware.drm@1.4-service.clearkey | android.hardware.drm-service.clearkey (AIDL) |
+| USB | android.hardware.usb@1.3-service-qti | android.hardware.usb-service.qti (+gadget-service.qti) |
+| LiveDisplay | vendor.lineage.livedisplay@2.0-service-sdm | vendor.lineage.livedisplay-service.sdm (AIDL) |
+| WiFi | android.hardware.wifi@1.0-service (HIDL) | AIDL 转换另列跟进(wifi-service) |
+| OMX 编码器/audio 封装库 | libOmx*/libmm-omxcore/libaacwrapper/... | 移除(A16 仅 Codec2) |
+| kernel 头库/dlkm glue | kernel/techpack 内 Android.mk | 移除(由 hardware/qcom-caf/common 提供) |
+
 ## 开源替换执行清单(已做/待做)
 
 | 组件 | 替换方式 | 状态 |
