@@ -1,0 +1,17 @@
+// Compatibility shims for LineageOS 23.2 (Android 16) port of J607F/J607Z.
+//
+// LOS 23 no longer builds some legacy Qualcomm display-support libraries that
+// the caf display product config still lists as PRODUCT_PACKAGES. None of them
+// are linked by remaining code; they are installed for legacy dlopen users
+// only, so provide empty aliases to keep the build consistent.
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libdisplayconfig.vendor",
+    vendor: true,
+    srcs: ["displayconfig_stub.cpp"],
+    shared_libs: [
+        "liblog",
+        "libcutils",
+    ],
+}
