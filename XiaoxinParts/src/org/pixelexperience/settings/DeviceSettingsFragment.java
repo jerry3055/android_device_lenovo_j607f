@@ -20,7 +20,6 @@ package org.pixelexperience.settings;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
-import android.app.DialogFragment;
 import android.content.Context;
 import android.content.ContentResolver;
 import android.content.DialogInterface;
@@ -31,7 +30,7 @@ import android.os.Handler;
 import android.widget.Switch;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.PreferenceFragment;
+import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SwitchPreference;
 
 import org.pixelexperience.settings.R;
@@ -39,7 +38,7 @@ import org.pixelexperience.settings.R;
 import org.pixelexperience.settings.doze.DozeSettingsActivity;
 
 
-public class DeviceSettingsFragment extends PreferenceFragment implements Preference.OnPreferenceChangeListener{
+public class DeviceSettingsFragment extends PreferenceFragmentCompat implements Preference.OnPreferenceChangeListener{
     private Preference mDozePreference;
     private Preference mDolbyAtmos;
 

@@ -20,7 +20,6 @@ package org.pixelexperience.settings.doze;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
-import android.app.DialogFragment;
 import android.content.Context;
 import android.content.ContentResolver;
 import android.content.DialogInterface;
@@ -31,7 +30,7 @@ import android.widget.Switch;
 import androidx.preference.Preference;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.PreferenceCategory;
-import androidx.preference.PreferenceFragment;
+import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SwitchPreference;
 
 import org.pixelexperience.settings.R;
@@ -39,7 +38,7 @@ import org.pixelexperience.settings.R;
 import android.provider.Settings;
 
 
-public class DozeSettingsFragment extends PreferenceFragment implements OnPreferenceChangeListener {
+public class DozeSettingsFragment extends PreferenceFragmentCompat implements OnPreferenceChangeListener {
 
     private SwitchPreference mLidBehaviorPreference;
     private SwitchPreference mDoubleTapWakePreference;
