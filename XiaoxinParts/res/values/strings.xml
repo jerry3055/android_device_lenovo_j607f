@@ -16,6 +16,7 @@
 -->
 <resources>
     <!-- XiaoxinParts -->
+    <string name="device_settings_app_name">XiaoxinParts</string>
     <string name="device_settings_title">XiaoxinParts</string>
     <string name="device_settings_summary">Device specific settings</string>
     <string name="category_power">Power</string>
