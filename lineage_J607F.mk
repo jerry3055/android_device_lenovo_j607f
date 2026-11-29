@@ -11,11 +11,27 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
 # Inherit from J607F device
 $(call inherit-product, device/lenovo/J607F/device.mk)
 
-# Inherit some common LineageOS stuff.
-$(call inherit-product, vendor/lineage/config/common_full_tablet.mk)
+# Inherit some common LineageOS stuff.  This tablet has no cellular radio (no SIM
+# slot, no RF baseband), so use Lineage's Wi-Fi-only tablet product: it drops the
+# telephony apps and applies vendor/lineage/overlay/wifionly, which switches off
+# the voice/SMS/mobile-data capability flags, the "mobile" network attributes and
+# the Settings entries for calls/SIM/mobile plan.
+$(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 
 # Legacy 4.19 kernel cannot meet FCM6 kernel config requirements
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
+
+# The Bluetooth app (packages/modules/Bluetooth) is signed with
+# vendor/lineage-priv/keys/bluetooth.x509.pem ("certificate: bluetooth"), but the
+# platform's mac_permissions.xml maps seinfo=bluetooth to
+# MAINLINE_BLUETOOTH_SEPOLICY_DEV_CERTIFICATES, which build/make defaults to the
+# AOSP testkey unless com.google.android.bt is in PRODUCT_PACKAGES.  With the
+# keys mismatched com.android.bluetooth gets seinfo=default, and since it runs
+# under the shared uid android.uid.bluetooth (1002, below AID_APP_START) no
+# seapp_contexts rule matches: seapp_context_lookup fails and zygote aborts the
+# app ("JNI FatalError ... selinux_android_setcontext").  Point the variable at
+# the same key directory so the signer matches.
+PRODUCT_MAINLINE_BLUETOOTH_SEPOLICY_DEV_CERTIFICATES := vendor/lineage-priv/keys
 
 TARGET_BOOT_ANIMATION_RES := 1080
 TARGET_INCLUDE_LIVE_WALLPAPERS := false
@@ -27,7 +43,8 @@ PRODUCT_PACKAGES += \
 # Overlays
 PRODUCT_PACKAGES += \
     WifiResCommon \
-    SystemUIOverlayArnoz
+    SystemUIOverlayArnoz \
+    NetworkStackOverlayJ607F
 
 PRODUCT_ENFORCE_RRO_TARGETS := *
 PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS += \

@@ -1,0 +1,24 @@
+// Compatibility shim for the stock A13 sensor HAL binary
+// (/vendor/bin/hw/android.hardware.sensors@2.0-service.multihal), which was
+// linked against the pre-A14 libbase and references
+//   android::base::WriteStringToFd(std::string const&, borrowed_fd)
+// A16's libbase only exports the std::string_view overload, so the HAL cannot
+// be loaded at all ("cannot locate symbol"), hwservicemanager cannot start
+// android.hardware.sensors@2.0::ISensors/default, and system_server's main
+// thread then blocks in SystemSensorManager.nativeCreate until the watchdog
+// kills it (boot never completes).
+//
+// The shim is preloaded for that one service only (see
+// vendor/lenovo/J607Z/proprietary/vendor/etc/init/
+// android.hardware.sensors@2.0-service-multihal.rc), so nothing else in the
+// system sees this symbol. LineageOS itself is left untouched.
+cc_library_shared {
+    name: "libbase_compat",
+    vendor: true,
+    srcs: ["libbase_compat.cpp"],
+    header_libs: ["libbase_headers"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}

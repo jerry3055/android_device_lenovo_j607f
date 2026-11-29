@@ -1,6 +1,9 @@
-# Blur
-ro.surface_flinger.supports_background_blur=1
-ro.sf.blurs_are_expensive=1
+# ADB: authorization stays enabled (release build); persist.sys.usb.config seeds
+# the first-boot function set, the framework overrides it afterwards.  It must
+# name a composition init.qcom.usb.rc implements - the stock qcom composition
+# (diag,serial_cdev,rmnet,dpl,qdss,adb) has no mtp function, so choosing "File
+# transfer" in Settings did nothing.
+persist.sys.usb.config=mtp,adb
 
 # Charger
 ro.charger.enable_suspend=1
@@ -41,9 +44,9 @@ ro.hwui.text_large_cache_width=2048
 ro.hwui.text_large_cache_height=1024
 
 # Media
+media.settings.xml=/vendor/etc/media_profiles_vendor.xml
 mm.enable.smoothstreaming=true
 ro.media.recorder-max-base-layer-fps=60
-vendor.mm.enable.qcom_parser=16776959
 
 # Sensors
 persist.vendor.sensors.enable.mag_filter=true
@@ -70,3 +73,8 @@ lockscreen.rot_override=true
 debug.renderengine.backend=skiaglthreaded
 debug.hwui.renderer=skiagl
 renderthread.skia.reduceopstasksplitting=true
+
+# Platform properties that vendor_init is not allowed to set (default_prop),
+# moved out of properties/vendor.prop where they were silently rejected.
+rild.libpath=/vendor/lib64/libril-qc-hal-qmi.so
+persist.timed.enable=true

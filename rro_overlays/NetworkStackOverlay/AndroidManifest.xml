@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Connectivity validation for a China-region device.
+
+     The AOSP defaults point at connectivitycheck.gstatic.com /
+     www.google.com, which the tablet cannot reach from a normal home network,
+     so every connection is marked "no internet" and the framework keeps
+     disabling the network (NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT).
+
+     NetworkStack's own config.xml asks OEMs to change these through an overlay
+     of the overlayable "NetworkStackConfig" (not by editing the defaults), so
+     this overlay points the probes at Qualcomm's China endpoint; both the HTTP
+     and HTTPS probe return 204 there. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.android.networkstack.overlay.j607f"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <application android:hasCode="false" />
+    <overlay
+        android:targetPackage="com.android.networkstack"
+        android:targetName="NetworkStackConfig"
+        android:isStatic="true"
+        android:priority="1" />
+</manifest>

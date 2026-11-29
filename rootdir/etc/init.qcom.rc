@@ -704,12 +704,11 @@ service qcom-post-boot /vendor/bin/init.qcom.post_boot.sh
     disabled
     oneshot
 
-service qti-testscripts /system/bin/sh /product/etc/init.qcom.testscripts.sh
-    class late_start
-    user root
-    disabled
-    oneshot
-    seclabel u:r:qti-testscripts:s0
+# NOTE(los): the stock qti-testscripts service is gone.  Its seclabel
+# (u:r:qti-testscripts:s0) is an A13-era domain that Android 16 policy no longer
+# defines (the qcom policy uses vendor-qti-testscripts), so init's transition was
+# denied and the only effect was an avc denial at every boot - and
+# /product/etc/init.qcom.testscripts.sh is not shipped by this port anyway.
 
 service wifi-sdio-on /vendor/bin/init.qcom.sdio.sh
     class late_start
@@ -725,7 +724,12 @@ service wifi-crda /vendor/bin/init.crda.sh
 
 on property:sys.boot_completed=1
     start qcom-post-boot
-    start qti-testscripts
+    # NOTE(los): loc_launcher forks slim_daemon/lowi-server/xtra-daemon.  When
+    # it exits on its own (observed after a fresh install while /data is still
+    # being set up) init does not restart it, and the whole assisted-GPS side
+    # (sensor aiding, WiFi positioning, XTRA) stays dead for the whole boot.
+    # A start on an already-running service is a no-op, so this is safe.
+    start loc_launcher
 
 on property:ro.vendor.ril.mbn_copy_completed=1
     write /data/vendor/radio/copy_complete 1

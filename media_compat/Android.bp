@@ -1,0 +1,22 @@
+cc_library_shared {
+    name: "libuicompat",
+    vendor: true,
+    // Both bitnesses: the 32-bit QTI Codec2 HAL and the 64-bit codec2 libs
+    // (libcodec2_vndk / libcodec2_hidl / libstagefright_softomx) are A13 builds
+    // and all of them call the pre-A14 GraphicBufferMapper overloads.
+    compile_multilib: "both",
+    srcs: ["libuicompat.cpp"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+    shared_libs: [
+        "libdl",
+        "liblog",
+    ],
+    // Not preloaded: init-spawned services are AT_SECURE (SELinux sets
+    // bprm->secureexec on the domain transition, and init is never allowed
+    // process:noatsecure), so bionic strips LD_PRELOAD/LD_LIBRARY_PATH.  The
+    // libraries that need the missing symbols get this shim through DT_NEEDED
+    // instead - see scripts/patch_compat_needed.sh.
+}

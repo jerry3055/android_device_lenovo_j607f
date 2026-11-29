@@ -1,0 +1,6 @@
+runtime_resource_overlay {
+    name: "NetworkStackOverlayJ607F",
+    theme: "NetworkStackOverlayJ607F",
+    sdk_version: "current",
+    product_specific: true
+}

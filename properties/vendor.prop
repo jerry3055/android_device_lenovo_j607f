@@ -90,7 +90,8 @@ ro.frp.pst=/dev/block/bootdevice/by-name/frp
 vendor.hw.fm.init=0
 
 # GPS
-persist.backup.ntpServer=0.pool.ntp.org
+# persist.backup.ntpServer lives in system.prop: it is a platform property
+# (default_prop), and vendor_init is not allowed to set it from here.
 
 # Graphics
 ro.gfx.driver.1=com.qualcomm.qti.gpudrivers.lito.api30
@@ -103,7 +104,6 @@ ro.incremental.enable=1
 debug.stagefright.ccodec=1
 debug.stagefright.omx_default_rank=0
 debug.stagefright.omx_default_rank.sw-audio=16
-media.settings.xml=/vendor/etc/media_profiles_vendor.xml
 vendor.mm.enable.qcom_parser=16777215
 
 # Netflix
@@ -134,7 +134,6 @@ persist.vendor.radio.enableadvancedscan=true
 persist.vendor.radio.procedure_bytes=SKIP
 persist.vendor.radio.rat_on=combine
 persist.vendor.radio.sib16_support=1
-rild.libpath=/vendor/lib64/libril-qc-hal-qmi.so
 ro.com.android.dataroaming=false
 ro.radio.noril=true
 
@@ -147,10 +146,17 @@ ro.soc.manufacturer=Qualcomm
 ro.soc.model=SM7225
 
 # Time
-persist.timed.enable=true
+# persist.timed.enable and rild.libpath are platform properties; they are set
+# from properties/system.prop because vendor_init cannot set default_prop.
 
 # USB
 vendor.usb.diag.func.name=diag
+# 0 keeps MTP on the kernel function (CONFIG_USB_CONFIGFS_F_MTP, /dev/mtp_usb),
+# which is the transport AOSP's init.usb.configfs.rc binds for
+# sys.usb.config=mtp* and the one MtpServer picks when /dev/usb-ffs/mtp does not
+# exist.  Leaving it at 1 mounts functionfs for MTP as well: MtpServer then
+# writes its descriptors to /dev/usb-ffs/mtp while the UDC is bound to the kernel
+# mtp.gs0 function, so the device enumerates as MTP but never serves a session.
 vendor.usb.use_ffs_mtp=0
 
 # WiFi

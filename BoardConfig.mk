@@ -22,7 +22,8 @@ AB_OTA_PARTITIONS += \
     system_ext \
     vendor \
     vbmeta \
-    vbmeta_system
+    vbmeta_system \
+    recovery
 
 # APEX
 DEXPREOPT_GENERATE_APEX_IMAGE := true
@@ -57,10 +58,22 @@ TARGET_NO_BOOTLOADER := true
 
 # Kernel
 BOARD_BOOTIMG_HEADER_VERSION:= 2
-BOARD_KERNEL_CMDLINE := console=ttyMSM0,115200,n8 earlycon=msm_geni_serial,0x888000 androidboot.hardware=qcom androidboot.console=ttyMSM0 androidboot.memcg=1 lpm_levels.sleep_disabled=1 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=a600000.dwc3 swiotlb=2048 cgroup.memory=nokmem,nosocket loop.max_part=7
+# printk.always_kmsg_dump=1: 每次重启（含 init 主动重启）都强制写 pstore dmesg 记录，
+# 这样失败启动的内核日志一定能在下一次启动的 /sys/fs/pstore/dmesg-ramoops-* 里找到
+# ignore_loglevel: 让所有级别的内核消息都进 console（提高 pstore console 记录抓全现场的概率）
+# 不要加 oops=panic：always_kmsg_dump=1 已经保证非致命 oops 也会落进 pstore，
+# 而 oops=panic 会把本来只杀一个进程的 oops 升级成 panic 并触发复位，形成开机循环
+# panic=10: 真 panic 后 10 秒自动复位（配合看门狗 panic notifier，把日志写进 pstore 再重启）
+BOARD_KERNEL_CMDLINE := console=ttyMSM0,115200,n8 earlycon=msm_geni_serial,0x888000 androidboot.hardware=qcom androidboot.console=ttyMSM0 androidboot.memcg=1 lpm_levels.sleep_disabled=1 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=a600000.dwc3 swiotlb=2048 cgroup.memory=nokmem,nosocket loop.max_part=7 printk.always_kmsg_dump=1 ignore_loglevel panic=10
 BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_KERNEL_PAGESIZE := 4096
 BOARD_KERNEL_SEPARATED_DTBO := true
+# Do NOT flash the dtbo this build produces: it is packed alphabetically, so
+# Lagoon_MTP.dtbo (qcom,board-id 0x8) precedes Orchid_MTP.dtbo (also 0x8) and the
+# ABL picks the wrong overlay. Pinning the table to the stock six entries with
+# BOARD_DTBO_CFG made this unit loop straight back into the bootloader, so the
+# flasher keeps the stock dtbo.img (see flash_los.sh) - do not change that
+# without a spare device to recover.
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOTIMG_HEADER_VERSION)
 TARGET_KERNEL_ADDITIONAL_FLAGS := DTC_EXT=$(shell pwd)/prebuilts/misc/$(HOST_OS)-x86/dtc/dtc
 TARGET_KERNEL_CLANG_COMPILE := true
@@ -124,6 +137,15 @@ SOONG_CONFIG_NAMESPACES += qtidisplay
 SOONG_CONFIG_qtidisplay := drmpp gralloc4
 SOONG_CONFIG_qtidisplay_drmpp := true
 SOONG_CONFIG_qtidisplay_gralloc4 := true
+
+# Select the vendor implementation behind AOSP's libwifi-hal. Left unset, the AIDL
+# Wi-Fi HAL (android.hardware.wifi-service) links the generic implementation, so
+# the qcacld driver never gets the firmware-download/enable request: no wlan0 is
+# created, cnss-daemon fails with "Failed to get WLAN MAC address" and the
+# framework sees no SSIDs. "qcwcn" makes libwifi-hal use QCOM's
+# hardware/qcom-caf/wlan implementation (libwifi-hal-qcom).
+SOONG_CONFIG_NAMESPACES += wifi
+SOONG_CONFIG_wifi_board_wlan_device := qcwcn
 USE_OPENGL_RENDERER := true
 BOARD_USES_ADRENO := true
 TARGET_FORCE_HWC_FOR_VIRTUAL_DISPLAYS := true
@@ -172,6 +194,8 @@ BOARD_USES_METADATA_PARTITION := true
 BOARD_SUPER_PARTITION_SIZE := 10737418240
 BOARD_SUPER_PARTITION_GROUPS := qti_dynamic_partitions
 BOARD_QTI_DYNAMIC_PARTITIONS_PARTITION_LIST := system system_ext product odm vendor
+# A13 维护者修正后的正确值（commit 446ccf1 "Fix flashing issue"）：
+# 设成整个 super（10733223936）会导致只能从另一个槽刷机，这里是最终正确值
 BOARD_QTI_DYNAMIC_PARTITIONS_SIZE := 5364514816
 
 BOARD_FLASH_BLOCK_SIZE := 262144
@@ -182,7 +206,8 @@ BOARD_SYSTEM_EXTIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
 
-# EROFS
+# EROFS（与 A13 最终版一致：压缩后镜像约 1.5GB，5GiB 的组里才放得下；
+# ext4 约 2.6GB，叠加 A 槽原厂分区后组内空间不足）
 BOARD_EROFS_COMPRESSOR := lz4hc,9
 BOARD_EROFS_PCLUSTER_SIZE := 65536
 
@@ -232,7 +257,7 @@ BOARD_AVB_VBMETA_SYSTEM := system system_ext product
 BOARD_AVB_VBMETA_SYSTEM_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 BOARD_AVB_VBMETA_SYSTEM_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
-BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX_LOCATION := 1
+BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX_LOCATION := 2
 
 # WiFi
 BOARD_WLAN_DEVICE := qcwcn

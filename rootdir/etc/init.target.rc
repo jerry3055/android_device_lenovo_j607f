@@ -69,9 +69,30 @@ on late-fs
 
 on post-fs-data
     mkdir /vendor/data/tombstones 0771 system system
+    # Heal a malformed /data/system/storage.xml before StorageManagerService reads
+    # it (see scripts/fix_storage_xml.sh for the why).
+    exec - root -- /system/bin/sh /vendor/bin/fix_storage_xml.sh
+    # qcacld reads its MAC table from /vendor/firmware/wlan/qca_cld/wlan_mac.bin,
+    # a symlink into /mnt/vendor/persist that this port has to create once; must
+    # happen before the WLAN module is loaded (see scripts/gen_wlan_mac.sh).
+    exec - root -- /system/bin/sh /vendor/bin/gen_wlan_mac.sh
 
 on early-boot
+    # sscrpcd (service vendor.sensors, class early_hal, declared "disabled" in its
+    # stock rc) hosts the ADSP sensor-PD RPC services. Without it the SSC answers
+    # the sensor HAL with an empty list ("No Sensors on the device"), which is why
+    # rotation and auto-brightness did nothing. It only crash-looped before
+    # because its libprotobuf-cpp-lite-3.9.1.so dependency was not installed.
     start vendor.sensors
+
+# StorageManagerService does not auto-mount the emulated volume on this port
+# (dumpsys mount shows state=UNMOUNTED right after boot), so mount it once the
+# user's CE storage is unlocked. The script waits for boot_completed itself.
+service mount-emulated /system/bin/sh /vendor/bin/mount_emulated.sh
+    class main
+    user shell
+    group shell
+    oneshot
 
 on boot
     setprop persist.sys.shipmode 0
@@ -94,7 +115,7 @@ on boot
     setprop vendor.usb.qdss.inst.name "qdss_mdm"
     setprop vendor.usb.controller a600000.dwc3
 #Load WLAN driver
-    insmod /vendor/lib/modules/qca_cld3_wlan.ko
+    insmod /vendor/lib/modules/wlan.ko
 
 on property:vendor.display.lcd_density=560
    setprop dalvik.vm.heapgrowthlimit 256m

@@ -22,13 +22,13 @@ PRODUCT_CHARACTERISTICS := tablet
 AB_OTA_POSTINSTALL_CONFIG += \
     RUN_POSTINSTALL_system=true \
     POSTINSTALL_PATH_system=system/bin/otapreopt_script \
-    FILESYSTEM_TYPE_system=ext4 \
+    FILESYSTEM_TYPE_system=erofs \
     POSTINSTALL_OPTIONAL_system=true
 
 AB_OTA_POSTINSTALL_CONFIG += \
     RUN_POSTINSTALL_vendor=true \
     POSTINSTALL_PATH_vendor=bin/checkpoint_gc \
-    FILESYSTEM_TYPE_vendor=ext4 \
+    FILESYSTEM_TYPE_vendor=erofs \
     POSTINSTALL_OPTIONAL_vendor=true
 
 PRODUCT_PACKAGES += \
@@ -79,6 +79,124 @@ PRODUCT_SHIPPING_API_LEVEL := 30
 PRODUCT_BUILD_SUPER_PARTITION := false
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 
+# Debug variants: no-authentication adb plus ro.debuggable=1, so a boot that
+# never reaches the UI (or a freshly wiped /data with no adb authorisation yet)
+# is still debuggable via "adb shell"/"adb root".
+#
+# Must NOT be set for release ("user") builds: Lineage writes ro.adb.secure=0
+# for this flag while a user build requires ro.adb.secure=1, and the build
+# fails on the duplicate property.  (system.prop must not set ro.adb.secure
+# either, for the same reason.)
+ifneq ($(filter userdebug eng,$(TARGET_BUILD_VARIANT)),)
+WITH_ADB_INSECURE := true
+endif
+
+# A13-era vendor binaries (sensors.qti, the NN HAL, widevine) link the 3.9.1
+# protobuf SONAME; A16 only ships 4.25.8. LineageOS carries the 3.9.1 blob for
+# exactly this "Qualcomm prebuilts used by partners" case.
+PRODUCT_PACKAGES += \
+    libprotobuf-cpp-full-3.9.1-vendorcompat \
+    libprotobuf-cpp-lite-3.9.1-vendorcompat
+
+# ABI shim for the stock sensor HAL's pre-A14 libbase symbol; see
+# libbase_compat/ for why. Attached to that binary through DT_NEEDED by
+# scripts/patch_compat_needed.sh (LD_PRELOAD cannot work for init services).
+PRODUCT_PACKAGES += \
+    libbase_compat
+
+# ABI shim that makes repeated dlclose() a no-op for the stock camx provider
+# (see camera_compat/libdlcompat.cpp). Attached to camera.qcom.so through
+# DT_NEEDED by scripts/patch_compat_needed.sh.
+PRODUCT_PACKAGES += \
+    libdlcompat
+
+# The QCOM GNSS daemons (slim_daemon, xtra-daemon, started by loc_launcher) and
+# ssgtzd are A13 vendor binaries that link the platform's private libsqlite.so /
+# libcurl.so, which a vendor process cannot see through the linker namespaces
+# ("library libsqlite.so not found ... in namespace (default)").  Ship the vendor
+# variants so the GNSS/XTRA stack can start.
+PRODUCT_PACKAGES += \
+    libsqlite.vendor \
+    libcurl.vendor
+
+# BoringSSL dropped CBS_init() in Android 16, which the stock Widevine HIDL HAL
+# (libwvhidl.so) calls while parsing its provisioning certificate, so the HAL
+# crash-looped instead of providing a Widevine DRM factory (no DRM playback).
+# See drm_compat/libdrmshim.cpp; preloaded by that service's .rc only.
+PRODUCT_PACKAGES += \
+    libdrmshim
+
+# The QTI Codec2 HAL (vendor.qti.media.c2@1.0-service) could not start at all:
+#   CANNOT LINK EXECUTABLE ".../vendor.qti.media.c2@1.0-service":
+#     library "libjsoncpp.so" not found: needed by
+#     /vendor/lib/libqcodec2_platform.so
+# That crash-loop left android.hardware.media.c2@1.0::IComponentStore/default
+# unregistered, so mediaserver's MediaCodecList::getRemoteInstance() blocked
+# forever, which in turn blocked cameraserver while it was enumerating the
+# camera provider (HeicEncoderInfoManager -> getCodecList) -- no camera was ever
+# published, and media playback had no codec list either.
+PRODUCT_PACKAGES += \
+    libjsoncpp.vendor
+
+# Pre-A14 libui ABI for the 32-bit QTI Codec2 HAL (see media_compat/libuicompat.cpp).
+PRODUCT_PACKAGES += \
+    libuicompat
+
+# /vendor/rfs is a tree of absolute symlinks in the stock vendor image and is how
+# RMTFS (vendor.tftp_server) hands firmware images and writable state to the
+# modem/DSPs; the modem's WLAN PD fetches wlanmdsp.mbn through
+# rfs/msm/mpss/readonly/firmware -> /vendor/firmware_mnt. The blob importer only
+# copies regular files, so it was missing entirely and Wi-Fi never came up.
+PRODUCT_PACKAGES += \
+    vendor_rfs_symlinks
+
+# Boot-time heal for the malformed /data/system/storage.xml that makes the
+# framework's primary-storage UUID null (breaks external_primary: Settings
+# storage crash, MTP without storage), plus the emulated-volume mount that
+# StorageManagerService does not do on this port.
+PRODUCT_COPY_FILES += \
+    device/lenovo/J607F/scripts/fix_storage_xml.sh:$(TARGET_COPY_OUT_VENDOR)/bin/fix_storage_xml.sh \
+    device/lenovo/J607F/scripts/gen_wlan_mac.sh:$(TARGET_COPY_OUT_VENDOR)/bin/gen_wlan_mac.sh \
+    device/lenovo/J607F/scripts/mount_emulated.sh:$(TARGET_COPY_OUT_VENDOR)/bin/mount_emulated.sh
+
+# Platform feature set for a tablet.  /vendor/etc/permissions/<feature>.xml is
+# where the device declares what the platform is allowed to offer; the stock
+# vendor image only ships the individual android.hardware.*.xml files, so
+# android.software.* features were missing.  Without secure_lock_screen Settings
+# hides "Screen lock" (LockSettingsService.hasSecureLockScreen() is false) and
+# no PIN/pattern/password can be set; home_screen, input_methods,
+# picture_in_picture, print, backup, autofill, device_admin, managed_users,
+# app_widgets as well as audio.output/microphone were missing the same way.
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/tablet_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/tablet_core_hardware.xml
+
+# The stock vendor image's Wi-Fi HAL is HIDL (android.hardware.wifi@1.0-service),
+# which Android 16 no longer supports; its AIDL counterpart was never shipped for
+# this platform. Build AOSP's AIDL Wi-Fi HAL (nl80211/libwifi-hal) instead and let
+# the AOSP supplicant/hostapd (already in the tree) drive the in-kernel qcacld.
+PRODUCT_PACKAGES += \
+    android.hardware.wifi-service
+
+# libkeystore-engine-wifi-hidl.so (pulled in by the Wi-Fi HAL via libpasn.so)
+# needs this HIDL interface library at runtime. Soong builds the vendor variant
+# (it is in the link graph) but never creates a product-install rule for it, so
+# it cannot end up in the vendor image: ship a copy of the built stub. The
+# PRODUCT_PACKAGES line keeps soong building the vendor variant for linking.
+PRODUCT_PACKAGES += \
+    android.system.wifi.keystore@1.0
+
+# /vendor/firmware/wlan/qca_cld/wlan_mac.bin is a symlink to the MAC address the
+# OEM keeps in the persist partition; the driver and cnss-daemon read it there.
+# The link is created by the /vendor layout rules in
+# vendor/lenovo/J607Z/vendor_layout.mk, so nothing needs to be added here.
+
+# "android.software.app_widgets" gates AppWidgetService in SystemServer; without it
+# the widget service never starts, AppWidgetManager is unavailable and the
+# launcher crash-loops with a NullPointerException on every launch. Installed to
+# vendor like the other feature XMLs in this device tree (any partition works).
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.software.app_widgets.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.app_widgets.xml
+
 # Permissions
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.audio.low_latency.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.audio.low_latency.xml \
@@ -99,10 +217,6 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.sensor.stepcounter.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepcounter.xml \
     frameworks/native/data/etc/android.hardware.sensor.stepdetector.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepdetector.xml \
     frameworks/native/data/etc/android.hardware.se.omapi.ese.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.se.omapi.ese.xml \
-    frameworks/native/data/etc/android.hardware.se.omapi.uicc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.se.omapi.uicc.xml \
-    frameworks/native/data/etc/android.hardware.telephony.cdma.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.cdma.xml \
-    frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml \
-    frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml \
     frameworks/native/data/etc/android.hardware.touchscreen.multitouch.jazzhand.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml \
     frameworks/native/data/etc/android.hardware.usb.accessory.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.accessory.xml \
     frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.host.xml \
@@ -211,28 +325,52 @@ PRODUCT_PACKAGES += \
     vendor.qti.hardware.btconfigstore@2.0.vendor
 
 # Camera
+# The provider itself is the stock QTI binary (camx), imported by the vendor tree:
+# AOSP's reference provider (android.hardware.camera.provider@2.4-service_64)
+# cannot drive camx, so it is deliberately not built here.
 PRODUCT_PACKAGES += \
     android.frameworks.displayservice@1.0 \
-    android.hardware.camera.provider@2.4-impl \
-    android.hardware.camera.provider@2.4-service_64 \
     libcamera2ndk_vendor \
     libdng_sdk.vendor \
     libgui_vendor \
     vendor.qti.hardware.camera.device@1.0.vendor \
     vendor.qti.hardware.camera.postproc@1.0.vendor
 
+# The QTI camera provider links these HIDL interface libraries; as implicit
+# dependencies they get built and staged but are left out of the vendor image's
+# file list, so the provider dies with
+# 'library "android.hardware.camera.device@3.2.so" not found'. Name them.
+PRODUCT_PACKAGES += \
+    android.hardware.camera.provider@2.4 \
+    android.hardware.camera.device@3.2 \
+    android.hardware.camera.device@3.3 \
+    android.hardware.camera.device@3.4 \
+    android.hardware.camera.device@3.5 \
+    android.hardware.camera.device@3.6
+
+# camera.device@3.4-external-impl.so (and the QTI provider chain behind it) links
+# libexif.so. Only the platform variant (system/lib64) used to be built, and a
+# vendor process cannot reach /system/lib64 under the A16 linker namespaces, so
+# the whole provider failed to dlopen with:
+#   library "libexif.so" not found: needed by
+#   /vendor/lib64/camera.device@3.4-external-impl.so
+# Install the vendor variant into /vendor/lib64 as well.
+PRODUCT_PACKAGES += \
+    libexif.vendor \
+    libpng.vendor
+
+# libcamera2ndk_vendor.so (camera NDK) links these camera-service HIDL stubs; as
+# implicit deps they would stay out of the vendor image file list.
+PRODUCT_PACKAGES += \
+    android.frameworks.cameraservice.common@2.0 \
+    android.frameworks.cameraservice.device@2.0 \
+    android.frameworks.cameraservice.service@2.0 \
+    android.frameworks.cameraservice.service@2.1
+
 # Component overrides
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/component-overrides.xml:$(TARGET_COPY_OUT_VENDOR)/etc/sysconfig/component-overrides.xml
 
-# Device Specific Package
-PRODUCT_PACKAGES += \
-    XiaoxinParts
-
-# Dolby
-PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/configs/dax-default.xml:$(TARGET_COPY_OUT_VENDOR)/etc/dolby/dax-default.xml \
-    $(LOCAL_PATH)/media/media_codecs_dolby_audio.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_dolby_audio.xml
 
 # Display
 BOARD_DISPLAY_HAL := hardware/qcom-caf/sm8250/display
@@ -270,7 +408,9 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/gps/etc/apdr.conf:$(TARGET_COPY_OUT_VENDOR)/etc/apdr.conf \
     $(LOCAL_PATH)/gps/etc/flp.conf:$(TARGET_COPY_OUT_VENDOR)/etc/flp.conf \
+    $(LOCAL_PATH)/gps/etc/gnss_antenna_info.conf:$(TARGET_COPY_OUT_VENDOR)/etc/gnss_antenna_info.conf \
     $(LOCAL_PATH)/gps/etc/gps.conf:$(TARGET_COPY_OUT_VENDOR)/etc/gps.conf \
+    $(LOCAL_PATH)/gps/etc/gps_diag.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/gps_diag.cfg \
     $(LOCAL_PATH)/gps/etc/izat.conf:$(TARGET_COPY_OUT_VENDOR)/etc/izat.conf \
     $(LOCAL_PATH)/gps/etc/lowi.conf:$(TARGET_COPY_OUT_VENDOR)/etc/lowi.conf \
     $(LOCAL_PATH)/gps/etc/sap.conf:$(TARGET_COPY_OUT_VENDOR)/etc/sap.conf \
@@ -503,11 +643,6 @@ PRODUCT_PACKAGES += \
     vendor.qti.hardware.wifi.supplicant@2.2.vendor \
     wpa_supplicant \
     wpa_supplicant.conf
-
-PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/wifi/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf \
-    $(LOCAL_PATH)/wifi/WCNSS_qcom_cfg.ini:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/WCNSS_qcom_cfg.ini \
-    $(LOCAL_PATH)/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/wfdconfig.xml:$(TARGET_COPY_OUT_VENDOR)/etc/wfdconfig.xml

@@ -50,6 +50,23 @@ Legend for 决策: **开源替换(OK)** = in LOS23.2 workspace 有对等 CAF/LOS
 | livedisplay / power / 部分服务 | LOS23 lineage/vendor.qcom 源码 | 构建期核对 |
 | Audio HAL | 需 kernel 音频 DLKM + caf-sm8250/audio configs/lito — **独立子项目** | 待定(本期保留blob) |
 
+## boot control 修复记录（VABC sideload 卡 bootloader/snapshotted）
+
+**根因**：`hardware/qcom-caf/bootctrl/gpt-utils/Android.bp` 默认给 `libgptutils.qti`
+加 `-D_BSG_FRAMEWORK_KERNEL_HEADERS` → `recovery-ufs-bsg.cpp` 编译进"走 `/dev/ufs-bsg`"
+的分支。本机 4.19 内核无 UFS BSG 驱动（无 `CONFIG_SCSI_UFS_BSG`、无 `drivers/scsi/ufs/*bsg*`），
+`/dev/ufs-bsg` 永远不存在 → `setActiveBootSlot` 里切换 xbl boot LUN 的步骤失败。
+之前的临时补丁把它改成"跳过 boot LUN 切换"，结果是 boot LUN 未切换，ABL 仍从 source 槽的
+xbl 启动，`current-slot` 停留在 source，而 misc 里 merge 状态是 SNAPSHOTTED → ABL 拒绝引导
+source 槽 → 永远卡 bootloader。
+
+**修复**：
+1. `hardware/qcom-caf/bootctrl/gpt-utils/Android.bp`：`USE_BSG_FRAMEWORK` 默认改为**不**加
+   `-D_BSG_FRAMEWORK_KERNEL_HEADERS`（仅显式 `true` 时加）→ 走 `/dev/sg*` + `UFS_IOCTL_QUERY`
+   路径（内核已有 `CONFIG_CHR_DEV_SG=y` + UAPI `UFS_IOCTL_QUERY`/`ufs_ioctl_query_data`）。
+   该路径与 A13 设备树 `librecovery_updater.arnoz` 完全一致，A13 已验证可用。
+2. `recovery-ufs-bsg.cpp` 撤销"跳过"补丁，恢复原始 `return ret`。
+
 ## 备注
 - 本表为初稿; 随 LineageOS 23.2 全量构建的错误反馈与 A16 运行验证持续修订。
 - 产物侧重点: 保证设备功能不回退, 替换仅限"对等开源实现存在且可编译运行"。

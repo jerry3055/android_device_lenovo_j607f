@@ -1,0 +1,17 @@
+cc_library_shared {
+    name: "libdrmshim",
+    vendor: true,
+    // Both bitnesses: libwvhidl@1.3.so (64-bit, used by the Widevine HIDL HAL)
+    // and libwvdrmengine.so (32-bit, used by mediadrm) both call CBS_init.
+    compile_multilib: "both",
+    srcs: ["libdrmshim.cpp"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+    // Not preloaded: init-spawned services are AT_SECURE (SELinux sets
+    // bprm->secureexec on the domain transition, and init is never allowed
+    // process:noatsecure), so bionic strips LD_PRELOAD.  The libs that need
+    // CBS_init get this shim through DT_NEEDED instead - see
+    // scripts/patch_compat_needed.sh.
+}

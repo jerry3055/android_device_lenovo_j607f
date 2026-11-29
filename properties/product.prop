@@ -10,7 +10,18 @@ audio.deep_buffer.media=true
 ro.af.client_heap_size_kbyte=7168
 media.stagefright.audio.deep=false
 
-# Enable blurs, hidden under dev option
-ro.surface_flinger.supports_background_blur=1
+# Window blur is OFF on this GPU.  With it enabled the Launcher asks for a
+# Kawase blur behind the taskbar (surfaceflinger reports
+# backgroundBlurRadius=45 on the taskbar layer while scrolling), and a blurred
+# layer can only be drawn by the GPU: SurfaceFlinger then client-composes the
+# whole 1200x2000 screen every frame during home-screen scrolling (the launcher
+# and wallpaper layers both flip to "Comp Type CLIENT") on an Adreno 619 that is
+# also running the blur passes.  Measured on this port: 44% janky frames, 34 ms
+# median frame time while scrolling, CPU otherwise idle (load 1.0/8 cores).
+# Declaring blur unsupported makes the Launcher fall back to a plain scrim, HWC
+# composes the layers itself (DEVICE) and no GPU pass is needed.
+# NOTE: this used to be set in properties/system.prop as well; /product is loaded
+# after /system, so that copy overrode it - keep the single definition here.
+ro.surface_flinger.supports_background_blur=0
 persist.sys.sf.disable_blurs=1
 ro.sf.blurs_are_expensive=1

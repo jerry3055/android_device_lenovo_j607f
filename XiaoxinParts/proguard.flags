@@ -1,7 +1,0 @@
--keep class org.pixelexperience.settings.doze.* {
-  *;
-}
-
--keep class org.pixelexperience.settings.* {
-  *;
-}

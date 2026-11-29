@@ -123,8 +123,12 @@ on property:vendor.usb.controller=*
    setprop sys.usb.controller ${vendor.usb.controller}
    setprop sys.usb.configfs 1
 
-on property:persist.vendor.usb.config=*
-    setprop persist.sys.usb.config ${persist.vendor.usb.config}
+# NOTE(los): the stock rule mirrored persist.vendor.usb.config into
+# persist.sys.usb.config on every change.  That value is the vendor gadget's
+# composition (diag,serial_cdev,rmnet,dpl,qdss,adb), which is not implemented
+# below and has no mtp function, so the framework's "File transfer" mode did
+# nothing.  persist.sys.usb.config is now seeded to "mtp,adb" from
+# properties/system.prop and left to the framework afterwards.
 
 on boot && property:ro.boot.usbconfigfs=true
         setprop sys.usb.configfs 1
@@ -187,7 +191,6 @@ on property:sys.usb.ffs.ready=1 && property:sys.usb.config=mass_storage,adb && p
 
 on property:sys.usb.config=diag,adb && property:sys.usb.configfs=1
     start adbd
-
 on property:sys.usb.ffs.ready=1 && property:sys.usb.config=diag,adb && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "diag_adb"
     rm /config/usb_gadget/g1/configs/b.1/f1
@@ -1631,35 +1634,26 @@ on property:sys.usb.config=adb && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/idVendor 0x18d1
     write /config/usb_gadget/g1/idProduct 0x4ee7
 
+# NOTE(los): only the VID/PID belongs here.  The compositions themselves are
+# bound by AOSP's init.usb.configfs.rc, which symlinks the *kernel* MTP/PTP
+# functions (functions/mtp.gs0, functions/ptp.gs1 - created in "on boot" above)
+# and writes the UDC once adbd has prepared its functionfs.  MtpServer then uses
+# /dev/mtp_usb, which is what CONFIG_USB_CONFIGFS_F_MTP provides.
 on property:sys.usb.config=mtp && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/idVendor 0x17ef
     write /config/usb_gadget/g1/idProduct 0x7ccf
-
-on property:sys.usb.config=mtp && property:vendor.usb.use_ffs_mtp=1 && property:sys.usb.configfs=1
-    symlink /config/usb_gadget/g1/functions/ffs.mtp /config/usb_gadget/g1/configs/b.1/f1
 
 on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/idVendor 0x17ef
     write /config/usb_gadget/g1/idProduct 0x7cd0
 
-on property:sys.usb.config=mtp,adb && property:vendor.usb.use_ffs_mtp=1 && property:sys.usb.configfs=1
-    symlink /config/usb_gadget/g1/functions/ffs.mtp /config/usb_gadget/g1/configs/b.1/f1
-    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f2
-
 on property:sys.usb.config=ptp && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/idVendor 0x17ef
     write /config/usb_gadget/g1/idProduct 0x7cd3
 
-on property:sys.usb.config=ptp && property:vendor.usb.use_ffs_mtp=1 && property:sys.usb.configfs=1
-    symlink /config/usb_gadget/g1/functions/ffs.ptp /config/usb_gadget/g1/configs/b.1/f1
-
 on property:sys.usb.config=ptp,adb && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/idVendor 0x17ef
     write /config/usb_gadget/g1/idProduct 0x7cd4
-
-on property:sys.usb.config=ptp,adb && property:vendor.usb.use_ffs_mtp=1 && property:sys.usb.configfs=1
-    symlink /config/usb_gadget/g1/functions/ffs.ptp /config/usb_gadget/g1/configs/b.1/f1
-    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f2
 
 on property:sys.usb.config=accessory && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/idVendor 0x18d1

@@ -1,0 +1,17 @@
+cc_library_shared {
+    name: "libdlcompat",
+    proprietary: true,
+    vendor: true,
+    relative_install_path: "",
+    srcs: ["libdlcompat.cpp"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+    shared_libs: [
+        "libdl",
+        "liblog",
+    ],
+    // Pulled into /vendor/lib64 and attached to the camx module through
+    // DT_NEEDED; see libdlcompat.cpp for why.
+}

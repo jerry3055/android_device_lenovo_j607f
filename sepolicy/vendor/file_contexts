@@ -53,3 +53,20 @@
 /sys/devices/virtual/diag/diag/wakeup[0-9]+(/.*)? u:object_r:sysfs_wakeup:s0
 /sys/devices/virtual/misc/(msm_wma|msm_amrwb|msm_ape|msm_aac|msm_alac|msm_g711mlaw|msm_qcelp|msm_multi_aac|msm_g711alaw|msm_evrc|msm_mp3|msm_wmapro|msm_amrnb|msm_amrwbplus)/wakeup[0-9]+(/.*)? u:object_r:sysfs_wakeup:s0
 /sys/devices/virtual/wakeup/wakeup[0-9]+(/.*)? u:object_r:sysfs_wakeup:s0
+
+# Device-side ABI shims (attached to stock A13 vendor libraries through
+# DT_NEEDED to satisfy symbols A16 moved/removed; see
+# scripts/patch_compat_needed.sh).  They are ordinary vendor libraries; without
+# an explicit label the vendor image leaves them unlabeled, which under
+# enforcing makes open()/stat() fail for every domain and the library that
+# needs them cannot be linked.
+/(vendor|system/vendor)/lib(64)?/libbase_compat\.so   u:object_r:vendor_file:s0
+/(vendor|system/vendor)/lib(64)?/libdlcompat\.so      u:object_r:vendor_file:s0
+/(vendor|system/vendor)/lib(64)?/libuicompat\.so      u:object_r:vendor_file:s0
+/(vendor|system/vendor)/lib(64)?/libdrmshim\.so       u:object_r:vendor_file:s0
+
+# Boot-time helper scripts that init (a coredomain) has to read: fix_storage_xml,
+# gen_wlan_mac, the mount-emulated service and the deferred USB bind helper.
+# Plain vendor_file is only readable by non-coredomains, so init could not open
+# them and every "exec ... /vendor/bin/<script>.sh" silently did nothing.
+/(vendor|system/vendor)/bin/(fix_storage_xml|gen_wlan_mac|mount_emulated|diag_preload)\.sh   u:object_r:vendor_configs_file:s0

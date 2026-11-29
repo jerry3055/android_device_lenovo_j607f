@@ -1,0 +1,5 @@
+# vendor.mm.enable.qcom_parser is set from vendor.prop (the QCOM media parser
+# extension mask), but the A16 qcom policy only grants get_prop() on
+# vendor_mm_parser_prop to mediaextractor - nothing is allowed to *set* it, so
+# init's own property load at boot was denied and the value never applied.
+allow vendor_init vendor_mm_parser_prop:property_service set;
