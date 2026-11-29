@@ -47,4 +47,22 @@
 
     <!-- Wifi driver supports WPA3 Simultaneous Authentication of Equals (WPA3-SAE) for softap -->
     <bool name="config_wifi_softap_sae_supported">true</bool>
+
+    <!-- WPA3/SAE station support: keep the framework from auto-upgrading saved
+         WPA2 networks to WPA3-SAE.
+
+         This platform's qcacld advertises NL80211_FEATURE_SAE ("Device supports
+         SAE with AUTHENTICATE command" in `iw phy`), so AOSP wpa_supplicant
+         takes the SAE-offload path and sends NL80211_CMD_CONNECT with
+         auth_type=SAE plus NL80211_ATTR_SAE_PASSWORD - but the driver parses
+         neither attribute and has no cfg80211 .auth op either, so the connect is
+         rejected: "Association request to the driver failed", which
+         WifiNetworkSelector reports as
+         NETWORK_SELECTION_DISABLED_BY_WRONG_PASSWORD (the password is fine, the
+         SAE path is what breaks).
+
+         With this false the saved network stays WPA2-PSK and WPA2/WPA3
+         transition APs associate normally.  WPA3-only APs still need a
+         driver-side SAE fix. -->
+    <bool name="config_wifiSaeUpgradeEnabled">false</bool>
 </resources>
