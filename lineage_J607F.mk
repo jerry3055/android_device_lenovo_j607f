@@ -18,6 +18,17 @@ $(call inherit-product, device/lenovo/J607F/device.mk)
 # the Settings entries for calls/SIM/mobile plan.
 $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 
+# Boot in Simplified Chinese on China Standard Time.  PRODUCT_DEFAULT_LOCALE
+# becomes ro.product.locale (the framework's initial LocaleList, so the very
+# first boot is Chinese before any locale sync), and persist.sys.timezone is
+# seeded into /system/build.prop so java.util.TimeZone.getDefault() is correct
+# before NTP/network time is available.  PRODUCT_LOCALES is left as the full
+# LineageOS list so all translations stay available in Settings.
+PRODUCT_DEFAULT_LOCALE := zh-CN
+PRODUCT_PROPERTY_OVERRIDES += \
+    persist.sys.locale=zh-CN \
+    persist.sys.timezone=Asia/Shanghai
+
 # Legacy 4.19 kernel cannot meet FCM6 kernel config requirements
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
