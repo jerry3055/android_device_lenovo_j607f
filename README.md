@@ -1,5 +1,7 @@
 The Lenovo Xiaoxin Pad Plus (codenamed _"arnoz_prc"_) is a mid-range tablet from Lenovo announced in June 2021.
 
+基于https://github.com/bigsaltyfishes大佬的成果构建，感谢！
+
 
 ## Device specifications
 
