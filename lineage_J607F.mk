@@ -18,14 +18,22 @@ $(call inherit-product, device/lenovo/J607F/device.mk)
 # the Settings entries for calls/SIM/mobile plan.
 $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 
-# Boot in Simplified Chinese on China Standard Time.  PRODUCT_DEFAULT_LOCALE
-# becomes ro.product.locale (the framework's initial LocaleList, so the very
-# first boot is Chinese before any locale sync), and persist.sys.timezone is
-# seeded into /system/build.prop so java.util.TimeZone.getDefault() is correct
-# before NTP/network time is available.  PRODUCT_LOCALES is left as the full
-# LineageOS list so all translations stay available in Settings.
-PRODUCT_DEFAULT_LOCALE := zh-CN
-PRODUCT_PROPERTY_OVERRIDES += \
+# Boot in Simplified Chinese on China Standard Time, written straight into
+# /system/build.prop:
+#  * ro.product.locale is generated from the FIRST entry of PRODUCT_LOCALES
+#    (build/soong/scripts/gen_build_prop.py, joined to soong via
+#    soong_config.mk's ProductLocales), and full_base.mk seeds that list with
+#    en_US - so promote zh_CN to the front here, after the inherits.  The rest
+#    of the list is untouched, so every language stays available in Settings.
+#  * persist.sys.locale / persist.sys.timezone seed the initial locale list and
+#    java.util.TimeZone.getDefault() before any network sync.  Like all
+#    persist.* properties they only apply while /data/property has no stored
+#    value yet, so an already-configured device keeps whatever the user chose.
+#  PRODUCT_DEFAULT_LOCALE has no consumer in this build system, and
+#  PRODUCT_PROPERTY_OVERRIDES never reached the generated build.prop either -
+#  that is why the first attempt at this had no effect.
+PRODUCT_LOCALES := zh_CN $(filter-out zh_CN,$(PRODUCT_LOCALES))
+PRODUCT_SYSTEM_PROPERTIES += \
     persist.sys.locale=zh-CN \
     persist.sys.timezone=Asia/Shanghai
 
